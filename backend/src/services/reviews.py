@@ -32,6 +32,17 @@ def sign(run_id, body, reviewer):
             raise HTTPException(422, "签审样本不属于这次计算。")
         if body.decision == Decision.APPROVE and not samples:
             raise HTTPException(422, "签发至少需要勾选一条结果。")
+        if body.decision == Decision.APPROVE:
+            # 只有达到签发门槛（待签复验窗口）的绕线架才能签发交接；
+            # 故障组/重采基准的架子必须退回或继续复验，不能随单签发。
+            decisions = {row["sample_id"]: row.get("decision") for row in run.result["rows"]}
+            blocked = [sample for sample in samples if decisions.get(sample) != "待签复验窗口"]
+            if blocked:
+                raise HTTPException(
+                    422,
+                    f"以下绕线架未达签发门槛，不能签发交接：{', '.join(blocked)}。"
+                    "请将确有偏移的批次交故障组复验，或退回重采基准。",
+                )
         review = Review(run_id=run_id, decision=body.decision.value, samples=samples, note=body.note, reviewer=reviewer)
         db.add(review)
         record(db, reviewer, f"review_{body.decision.value}", run_id)

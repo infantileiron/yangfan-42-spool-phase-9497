@@ -1,7 +1,7 @@
 from .density import CONCENTRATION, CircularDensity
 from .dispatch import frame_card
 from .observations import group_angles
-from .windows import find_windows
+from .windows import calibrate_masses, find_windows
 
 
 def analyze(rows, parameter):
@@ -11,6 +11,8 @@ def analyze(rows, parameter):
         training = [angle for batch in groups["参考"] for angle in batch.angles]
         model = CircularDensity(training)
         windows = find_windows(model, parameter)
+        # 单上的窗口概率只由参考批标定；复验读数仅用于命中率评估。
+        windows = calibrate_masses(windows, training)
         row, card = frame_card(frame, groups["复验"], windows, model)
         output.append(row)
         cards.append(card)
